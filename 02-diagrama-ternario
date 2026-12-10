@@ -1,0 +1,104 @@
+import pandas as pd
+import plotly.graph_objects as go
+import plotly.io as pio
+pio.renderers.default = "notebook_connected"
+
+# 1️⃣ Carregar a planilha Excel
+arquivo_excel = "C:/testejupyter/AMOSTRAS final (7) (1).xlsx"
+df = pd.read_excel(arquivo_excel, sheet_name='Planilha11', header=0, decimal=',')
+
+# 2️⃣ Selecionar as colunas necessárias (incluindo a classificação)
+colunas = ["SiO2", "CaO", "MgO", "Al2O3", "Fe2O3", "TiO2", "Classificação"]
+df = df[colunas]
+print(df)
+
+# 3️⃣ Criar colunas combinadas
+df["CaO+MgO"] = df["CaO"] + df["MgO"]
+df["R2O3"] = df["Al2O3"] + df["Fe2O3"] + df["TiO2"]
+
+# 4️⃣ Normalizar para 100%
+df["Soma"] = df["SiO2"] + df["CaO+MgO"] + df["R2O3"]
+df["SiO2"] = df["SiO2"] / df["Soma"] * 100
+df["CaO+MgO"] = df["CaO+MgO"] / df["Soma"] * 100
+df["R2O3"] = df["R2O3"] / df["Soma"] * 100
+
+# 5️⃣ Criar a figura
+fig = go.Figure()
+
+# 6️⃣ Adicionar as amostras por categoria com cores diferentes
+cores = {
+    "Folhelhos": "blue",
+    "Calcário rítmico": "green",
+    "Calcario": "red",
+    "Calcario bandado": "purple",
+    "Ritmito": "yellow",
+    "Ritmito/ Folhelho": "black"
+    
+}
+
+for classe, grupo in df.groupby("Classificação"):
+    fig.add_trace(go.Scatterternary(
+        a=grupo["SiO2"],
+        b=grupo["CaO+MgO"],
+        c=grupo["R2O3"],
+        mode='markers',
+        marker=dict(size=8, color=cores.get(classe, "gray"), symbol="circle"),
+        name=classe
+    ))
+
+# 7️⃣ Adicionar linhas pontilhadas nos 50% de cada eixo
+linestyle = dict(color='gray', dash='dot', width=1.5)
+
+# Linha horizontal (50% CaO+MgO)
+fig.add_trace(go.Scatterternary(
+    a=[0, 50],
+    b=[50, 0],
+    c=[50, 50],
+    mode='lines',
+    line=linestyle,
+    showlegend=False
+))
+
+# Linha vertical (50% R2O3)
+fig.add_trace(go.Scatterternary(
+    a=[50, 0],
+    b=[50, 50],
+    c=[0, 50],
+    mode='lines',
+    line=linestyle,
+    showlegend=False
+))
+
+# Linha inclinada (50% SiO2)
+fig.add_trace(go.Scatterternary(
+    a=[50, 50],
+    b=[0, 50],
+    c=[50, 0],
+    mode='lines',
+    line=linestyle,
+    showlegend=False
+))
+
+# 8️⃣ Layout do gráfico com legenda mais próxima
+fig.update_layout(
+    ternary=dict(
+        sum=100,
+        aaxis=dict(title="SiO₂", min=0, tickvals=[0, 20, 40, 60, 80, 100]),
+        baxis=dict(title="CaO + MgO", min=0, tickvals=[0, 20, 40, 60, 80, 100]),
+        caxis=dict(title="R₂O₃ (Al₂O₃ + Fe₂O₃ + TiO₂)", min=0, tickvals=[0, 20, 40, 60, 80, 100]),
+    ),
+    legend=dict(
+        x=0.8,  # Ajuste horizontal da legenda
+        y=1.0,
+        xanchor="left",
+        bgcolor="rgba(255,255,255,0.5)",  # Fundo semi-transparente
+        bordercolor="gray",
+        borderwidth=1
+    ),
+    margin=dict(l=50, r=50, t=50, b=50),  # Redução das margens
+    legend_title="Classificação",
+    #title="Diagrama Ternário por Classificação"
+)
+
+# 9️⃣ Mostrar o gráfico
+fig.show()
